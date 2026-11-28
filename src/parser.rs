@@ -1,9 +1,21 @@
 use std::iter::Peekable;
-use crate::lexer::{self, Token::{self, Constant}};
 
-#[derive(Debug)]
+use thiserror::Error;
+
+use crate::lexer::Token;
+
+#[derive(Debug, Error)]
 pub enum ASTCreationError {
-    FuckAST
+    #[error("expected an expression, found end of input")]
+    MissingExpression,
+    #[error("expected an expression, found {0:?}")]
+    UnexpectedToken(Token),
+    #[error("expected '(' after a function name")]
+    MissingOpeningParenthesis,
+    #[error("expected ')'")]
+    MissingClosingParenthesis,
+    #[error("unexpected token after the expression: {0:?}")]
+    TrailingToken(Token),
 }
 
 type Tokens = Peekable<std::vec::IntoIter<Token>>;
@@ -71,7 +83,7 @@ fn expect_right_brace(
 ) -> Result<(), ASTCreationError> {
     match tokens.next() {
         Some(Token::RightBrace) => Ok(()),
-        _ => Err(ASTCreationError::FuckAST),
+        _ => Err(ASTCreationError::MissingClosingParenthesis),
     }
 }
 
@@ -105,7 +117,7 @@ fn prefix(tokens: &mut Tokens) -> Result<AST, ASTCreationError> {
             | Token::Logarithm
         )) => {
             if !matches!(tokens.next(), Some(Token::LeftBrace)) {
-                return Err(ASTCreationError::FuckAST);
+                return Err(ASTCreationError::MissingOpeningParenthesis);
             }
 
             let rhs = expr(tokens, 0)?;
@@ -118,8 +130,9 @@ fn prefix(tokens: &mut Tokens) -> Result<AST, ASTCreationError> {
             })
         }
 
-        _ => Err(ASTCreationError::FuckAST),
-    } 
+        Some(token) => Err(ASTCreationError::UnexpectedToken(token)),
+        None => Err(ASTCreationError::MissingExpression),
+    }
 }
 
 pub fn parse_ast(tokens: Vec<Token>) -> Result<AST, ASTCreationError> {
@@ -127,9 +140,30 @@ pub fn parse_ast(tokens: Vec<Token>) -> Result<AST, ASTCreationError> {
 
     let result = expr(&mut tokens, 0)?;
 
-    if tokens.peek().is_some() {
-        return Err(ASTCreationError::FuckAST);
+    if let Some(token) = tokens.next() {
+        return Err(ASTCreationError::TrailingToken(token));
     }
 
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lexer;
+
+    #[test]
+    fn distinguishes_unclosed_and_extra_parentheses() {
+        let unclosed = lexer::parse("sin(x").unwrap();
+        assert!(matches!(
+            parse_ast(unclosed),
+            Err(ASTCreationError::MissingClosingParenthesis)
+        ));
+
+        let extra = lexer::parse("sin(x))").unwrap();
+        assert!(matches!(
+            parse_ast(extra),
+            Err(ASTCreationError::TrailingToken(Token::RightBrace))
+        ));
+    }
 }

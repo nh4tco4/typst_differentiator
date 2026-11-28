@@ -1,0 +1,13 @@
+[package]
+name = "differentiator"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+png = "0.18"
+thiserror = "2"
+typst = "0.15.1"
+typst-as-lib = "0.18.0"
+typst-assets = { version = "0.15.1", features = ["fonts"] }
+typst-layout = "0.15.1"
+typst-render = "0.15.1"
