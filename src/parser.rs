@@ -1,67 +1,83 @@
-enum TokenTreeCreationError {
+use std::iter::Peekable;
+use crate::lexer::{self, Token::{self, Constant}};
+
+enum ASTCreationError {
     Fuck
 }
 
-pub enum Token {
-    Addition,
-    Subtraction,
-    Multiplication,
-    Division,
-    Constant(i32),
-    Power(i32),
-    Exponential(i32),
-    Logarithm(i32),
-    Sine,
-    Cosine,
-    Tangent,
-    Arctangent,
-    Variable
+type Tokens = Peekable<std::vec::IntoIter<Token>>;
+
+#[derive(Debug)]
+pub enum AST {
+    Constant(f32),
+    Variable,
+
+    Unary {
+        op: Token,
+        rhs: Box<AST>,
+    },
+
+    Binary {
+        op: Token,
+        lhs: Box<AST>,
+        rhs: Box<AST>,
+    },
 }
 
-pub struct TokenTree<'a> {
-    left: &'a TokenTree<'a>,
-    right: &'a TokenTree<'a>,
-    root: &'a Token,
-}
-
-impl<'a> TokenTree<'a> {
-    fn build(left: &'a TokenTree, right: &'a TokenTree, root: &'a Token) -> TokenTree<'a> {
-        return TokenTree { left, right, root: &root }
+fn match_power(token: &Token) -> Option<(u8, u8)> {
+    match token {
+        Token::Addition | Token::Subtraction => Some((1, 2)),
+        Token::Multiplication | Token::Division => Some((3, 4)),
+        Token::Exponentiation => Some((6, 5)),
+        _ => None,
     }
 }
 
-// fn parse(input: &str) -> Result<TokenTree, TokenTreeCreationError> {
-//     // input
-//
-//     // ( sin(x^2)/x )'
-//     let queue = Vec::new();
-//     let stack = Vec::new();
-// }
+fn expr(
+    tokens: &mut Tokens,
+    min_bp: u8,
+) -> Result<AST, ASTCreationError> {
+    let mut lhs = match tokens.next() {
+        Some(Token::Constant(n)) => AST::Constant(n),
+        Some(Token::Variable) => AST::Variable,
 
-// parse -> tree -> 
-//
-// ( f(g(x)) )' = f'(g(x)) * g'(x)
-//
-//
-// ( sin(x^2) / x )'
-//
-//
-//
-//     Division
-//    /        \
-// sin(x)      x
-//  \
-//  Power(2)
-//
-// Sine
-//    \
-//     Power(i32)
-//
-// Sine' * Power(i32)'
-//
+        _ => return Err(ASTCreationError::Fuck)
+    };
 
-// #[test]
-// fn sin_x_squared_over_x() {
-//     todo!();
-// }
+    loop {
+        let (left_bp, right_bp) = match tokens
+            .peek()
+            .and_then(match_power)
+        {
+            Some(bp) => bp,
+            None => break,
+        };
 
+        if left_bp < min_bp {
+            break;
+        }
+
+        let op = tokens.next().unwrap();
+        let rhs = expr(tokens, right_bp)?;
+
+        lhs = AST::Binary {
+            op,
+            lhs: Box::new(lhs),
+            rhs: Box::new(rhs),
+        };
+    }
+
+    Ok(lhs)
+}
+
+pub fn parse_ast(tokens: Vec<Token>) -> Result<AST, ASTCreationError> {
+    let mut tokens = tokens.into_iter().peekable();
+
+    let result = expr(&mut tokens, 0)?;
+
+    if tokens.peek().is_some() {
+        return Err(ASTCreationError::Fuck);
+    }
+
+    Ok(result)
+}
