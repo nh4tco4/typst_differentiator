@@ -8,7 +8,7 @@ pub enum ASTCreationError {
 
 type Tokens = Peekable<std::vec::IntoIter<Token>>;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum AST {
     Constant(f32),
     Variable,

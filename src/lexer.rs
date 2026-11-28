@@ -3,7 +3,7 @@ pub enum LexerParseError {
     Fuck,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub enum Token {
     Addition,
     Subtraction,
@@ -23,7 +23,7 @@ pub enum Token {
     RightBrace,
 }
 
-pub fn parse_string(input: &str) -> Result<Vec<Token>, LexerParseError> {
+pub fn parse(input: &str) -> Result<Vec<Token>, LexerParseError> {
     let mut tokens: Vec<Token> = Vec::new(); 
     let mut chars = input.chars().peekable();
 
