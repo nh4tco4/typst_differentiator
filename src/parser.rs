@@ -1,8 +1,9 @@
 use std::iter::Peekable;
 use crate::lexer::{self, Token::{self, Constant}};
 
-enum ASTCreationError {
-    Fuck
+#[derive(Debug)]
+pub enum ASTCreationError {
+    FuckAST
 }
 
 type Tokens = Peekable<std::vec::IntoIter<Token>>;
@@ -37,12 +38,7 @@ fn expr(
     tokens: &mut Tokens,
     min_bp: u8,
 ) -> Result<AST, ASTCreationError> {
-    let mut lhs = match tokens.next() {
-        Some(Token::Constant(n)) => AST::Constant(n),
-        Some(Token::Variable) => AST::Variable,
-
-        _ => return Err(ASTCreationError::Fuck)
-    };
+    let mut lhs = prefix(tokens)?;
 
     loop {
         let (left_bp, right_bp) = match tokens
@@ -70,13 +66,69 @@ fn expr(
     Ok(lhs)
 }
 
+fn expect_right_brace(
+    tokens: &mut Tokens,
+) -> Result<(), ASTCreationError> {
+    match tokens.next() {
+        Some(Token::RightBrace) => Ok(()),
+        _ => Err(ASTCreationError::FuckAST),
+    }
+}
+
+fn prefix(tokens: &mut Tokens) -> Result<AST, ASTCreationError> {
+    match tokens.next() {
+        Some(Token::Constant(n)) => Ok(AST::Constant(n)),
+        Some(Token::Variable) => Ok(AST::Variable),
+
+        Some(Token::LeftBrace) => {
+            let inner = expr(tokens, 0)?;
+
+            expect_right_brace(tokens)?;
+
+            Ok(inner)
+        }
+
+        Some(op @ Token::Subtraction) => {
+            Ok(AST::Unary {
+                op,
+                rhs: Box::new(expr(tokens, 5)?),
+            })
+        }
+
+        Some(op @ (
+            Token::Sine
+            | Token::Cosine
+            | Token::Tangent
+            | Token::Arcsine
+            | Token::Arccosine
+            | Token::Arctangent
+            | Token::Logarithm
+        )) => {
+            if !matches!(tokens.next(), Some(Token::LeftBrace)) {
+                return Err(ASTCreationError::FuckAST);
+            }
+
+            let rhs = expr(tokens, 0)?;
+
+            expect_right_brace(tokens)?;
+
+            Ok(AST::Unary {
+                op,
+                rhs: Box::new(rhs),
+            })
+        }
+
+        _ => Err(ASTCreationError::FuckAST),
+    } 
+}
+
 pub fn parse_ast(tokens: Vec<Token>) -> Result<AST, ASTCreationError> {
     let mut tokens = tokens.into_iter().peekable();
 
     let result = expr(&mut tokens, 0)?;
 
     if tokens.peek().is_some() {
-        return Err(ASTCreationError::Fuck);
+        return Err(ASTCreationError::FuckAST);
     }
 
     Ok(result)
